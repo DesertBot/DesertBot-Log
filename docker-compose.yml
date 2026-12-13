@@ -1,5 +1,3 @@
-version: '3.5'
-
 services:
   chat-logs:
     image: starlitghost/desertbot-log:latest
