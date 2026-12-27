@@ -9,6 +9,11 @@
 $network = (isset($_GET['network']) ? htmlspecialchars($_GET['network']) : FALSE);
 $channel = (isset($_GET['channel']) ? htmlspecialchars($_GET['channel']) : FALSE);
 $date = ((isset($_GET['date']) and preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $_GET['date']) === 1) ? htmlspecialchars($_GET['date']) : FALSE);
+$fileRoot = '/logpath';
+//'latest' always refers to the most recent log of the channel
+if ($network !== FALSE and $channel !== FALSE and isset($_GET['date']) and $_GET['date'] === 'latest') {
+    $date = findLatestDate($fileRoot.'/'.$network.'/#'.$channel);
+}
 $hideEvents = FALSE;
 if (isset($_GET['hideevents']) and $_GET['hideevents'] === 'true') {
     $hideEvents = TRUE;
@@ -36,6 +41,14 @@ else echo 'Log Prettifier';
 <body <?php echo ($darkMode ? 'class="dark"' : ''); ?>>
 <div id="page-wrapper">
 <?php
+function findLatestDate($channelPath) {
+    $files = is_dir($channelPath) ? scandir($channelPath, SCANDIR_SORT_DESCENDING) : array();
+    foreach ($files as $file) {
+        if (preg_match('/\A(\d{4}-\d{2}-\d{2})\.log\z/', $file, $matches) === 1) return $matches[1];
+    }
+    return FALSE;
+}
+
 function _optionToggle($varName, $curValue, $enableStr, $disableStr) {
     $linkUrl = $_SERVER['REQUEST_URI'];
     if (strpos($linkUrl, $varName) !== FALSE) {
@@ -88,7 +101,6 @@ $startContent = '<div id="content-wrapper">'."\r\n";
 $endContent = '</div>'."\r\n";
 
 //If network, channel, or date are not set, list available options for those
-$fileRoot = '/logpath';
 if ($network === FALSE) {
     $menu = darkModeToggle($darkMode);
     $title = 'Logged networks';
@@ -114,16 +126,19 @@ elseif ($channel === FALSE) {
     echo $endContent;
 }
 elseif ($date === FALSE) {
-    $menu = darkModeToggle($darkMode).' | '.buildUpLink('channel', 'All Channels');
+    $queryString = 'darkmode='.($darkMode?'true':'false')
+                 . '&network='.$network
+                 . '&channel='.$channel
+                 . '&date=';
+
+    $menu = darkModeToggle($darkMode)
+          . ' | <a href="/?'.$queryString.'latest">Latest Log</a>'
+          . ' | '.buildUpLink('channel', 'All Channels');
     $title = 'Logs for #'.$channel.' on '.$network;
     printHeader($menu, $title);
 
     echo $startContent;
 
-    $queryString = 'darkmode='.($darkMode?'true':'false')
-                 . '&network='.$network
-                 . '&channel='.$channel
-                 . '&date=';
     printDirectory($queryString, $fileRoot.'/'.$network.'/#'.$channel, '.log', TRUE);
 
     echo $endContent;
